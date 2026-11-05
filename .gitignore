@@ -1,0 +1,14 @@
+/data_lakehouse/
+*.csv
+*.parquet
+.env
+.env.*
+!.env.example
+.databrickscfg
+.aws/
+*.pem
+*.key
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
