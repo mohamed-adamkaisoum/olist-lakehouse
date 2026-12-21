@@ -12,3 +12,13 @@
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
+
+data/
+data-*/
+*.pyc
+*.zip
+*.log
+*.pbix
+.vscode/
+.idea/
+.DS_Store
