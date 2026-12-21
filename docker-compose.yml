@@ -1,0 +1,64 @@
+name: olist
+x-airflow: &airflow
+  image: olist-local:1
+  build: .
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__PARALLELISM: 2
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://olist:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db/olist
+    AIRFLOW_CONN_FS_DEFAULT: 'fs://?path=%2Fopt%2Fairflow%2Fdata'
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:?Set AIRFLOW_SECRET_KEY}
+    AIRFLOW__WEBSERVER__WORKERS: 1
+    AIRFLOW__SCHEDULER__PARSING_PROCESSES: 1
+    AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: 60
+    PGHOST: db
+    PGDATABASE: olist
+    PGUSER: olist
+    PGPASSWORD: ${POSTGRES_PASSWORD}
+  volumes:
+    - ${OLIST_DATA_DIR:-./data}:/opt/airflow/data
+    - ./jobs:/opt/airflow/jobs:ro
+    - ./dags:/opt/airflow/dags:ro
+    - logs:/opt/airflow/logs
+  depends_on:
+    init:
+      condition: service_completed_successfully
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: olist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: olist
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U olist -d olist"]
+      interval: 3s
+      retries: 30
+  init:
+    <<: *airflow
+    environment:
+      <<: *airflow-env
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?Set AIRFLOW_ADMIN_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - bash
+      - -ec
+      - |
+        airflow db migrate
+        airflow users list -o json | grep -q '"username": "admin"' || airflow users create -u admin -p "$${AIRFLOW_ADMIN_PASSWORD:?Set AIRFLOW_ADMIN_PASSWORD}" -f Olist -l Local -r Admin -e admin@example.org
+  web:
+    <<: *airflow
+    command: webserver
+    ports: ["127.0.0.1:8088:8080"]
+  scheduler:
+    <<: *airflow
+    command: scheduler
+volumes:
+  pgdata:
+  logs:
